@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Exchange Rates — Poker Tracking{% endblock %}
+{% block content %}
+<div class="form-page"><div class="form-card rates-card"><h1>Exchange Rates</h1>
+    <p class="rates-intro">Set your own exchange rates for currency conversions.</p>
+    <form method="POST" class="session-form">
+        {% set pairs = [('USD','EUR','$→€'),('EUR','USD','€→$'),('GBP','EUR','£→€'),('EUR','GBP','€→£'),('GBP','USD','£→$'),('USD','GBP','$→£')] %}
+        <div class="rates-grid">{% for fc, tc, label in pairs %}
+            <div class="rate-item"><label for="rate_{{ fc }}_{{ tc }}">{{ label }}</label><div class="rate-input-wrap"><span class="rate-prefix">1 {{ fc }} =</span><input type="number" step="0.0001" id="rate_{{ fc }}_{{ tc }}" name="rate_{{ fc }}_{{ tc }}" value="{{ '%.4f'|format(rate_map.get((fc, tc), 1.0)) }}" min="0.0001"><span class="rate-suffix">{{ tc }}</span></div></div>
+        {% endfor %}</div>
+        <div class="form-actions"><a href="{{ url_for('dashboard') }}" class="btn btn-ghost">Back</a><button type="submit" class="btn btn-primary">Save Rates</button></div>
+    </form>
+</div></div>
+{% endblock %}

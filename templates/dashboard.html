@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Poker Tracking{% endblock %}
+{% block content %}
+<div class="dashboard">
+    <div class="filters-bar"><form method="GET" class="filters-form">
+        <div class="filter-group"><label for="currency">Display in</label><select name="currency" id="currency" onchange="this.form.submit()"><option value="EUR" {% if display_currency=='EUR' %}selected{% endif %}>€ EUR</option><option value="USD" {% if display_currency=='USD' %}selected{% endif %}>$ USD</option><option value="GBP" {% if display_currency=='GBP' %}selected{% endif %}>£ GBP</option></select></div>
+        <div class="filter-group"><label for="year">Year</label><select name="year" id="year" onchange="this.form.submit()"><option value="">All Years</option>{% for y in years %}<option value="{{ y }}" {% if year_filter==y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+        <div class="filter-group"><label for="month">Month</label><select name="month" id="month" onchange="this.form.submit()"><option value="">All Months</option>{% for m in range(1, 13) %}<option value="{{ m }}" {% if month_filter==m|string %}selected{% endif %}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1] }}</option>{% endfor %}</select></div>
+    </form></div>
+    <div class="kpi-grid">
+        <div class="kpi-card"><span class="kpi-label">Total P/L</span><span class="kpi-value {% if total >= 0 %}positive{% else %}negative{% endif %}">{{ currency_symbol }}{{ "%.2f"|format(total) }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Sessions Played</span><span class="kpi-value neutral">{{ session_count }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Avg per Session</span><span class="kpi-value {% if avg >= 0 %}positive{% else %}negative{% endif %}">{{ currency_symbol }}{{ "%.2f"|format(avg) }}</span></div>
+    </div>
+    <div class="chart-section"><h2>Cumulative Results</h2><div class="chart-wrapper"><canvas id="cumulativeChart"></canvas></div></div>
+    {% if type_stats %}
+    <div class="type-stats-section"><h2>Results by Poker Type</h2><div class="type-stats-grid">
+        {% for ptype, stats in type_stats.items() %}
+        <div class="type-card"><h3>{{ ptype }}</h3>
+            <div class="type-detail"><span>Total</span><strong class="{% if stats.total >= 0 %}positive{% else %}negative{% endif %}">{{ currency_symbol }}{{ "%.2f"|format(stats.total) }}</strong></div>
+            <div class="type-detail"><span>Sessions</span><strong>{{ stats.count }}</strong></div>
+            <div class="type-detail"><span>Wins / Losses</span><strong><span class="positive">{{ stats.wins }}</span> / <span class="negative">{{ stats.losses }}</span></strong></div>
+            <div class="type-detail"><span>Win Rate</span><strong>{{ "%.0f"|format(stats.wins / stats.count * 100) }}%</strong></div>
+        </div>
+        {% endfor %}
+    </div></div>
+    {% endif %}
+    <div class="sessions-section">
+        <div class="section-header"><h2>Session History</h2><a href="{{ url_for('add_session') }}" class="btn btn-primary btn-sm">+ Add Session</a></div>
+        {% if sessions %}
+        <div class="table-responsive"><table class="sessions-table"><thead><tr><th>Date</th><th>Type</th><th>Location</th><th>Original</th><th>Converted ({{ display_currency }})</th><th></th></tr></thead><tbody>
+            {% for s in sessions %}<tr>
+                <td>{{ s.session_date }}</td>
+                <td><span class="badge badge-{{ s.poker_type|lower|replace(' ', '-') }}">{{ s.poker_type }}</span></td>
+                <td>{{ s.location or '—' }}</td>
+                <td>{% set sym = {'EUR':'€','USD':'$','GBP':'£'}[s.currency] %}<span class="{% if s.net_result >= 0 %}positive{% else %}negative{% endif %}">{{ sym }}{{ "%.2f"|format(s.net_result) }}</span></td>
+                <td><span class="{% if s.converted >= 0 %}positive{% else %}negative{% endif %} converted-value">{{ currency_symbol }}{{ "%.2f"|format(s.converted) }}</span></td>
+                <td><a href="{{ url_for('edit_session', sid=s.id) }}" class="edit-link">✎</a></td>
+            </tr>{% endfor %}
+        </tbody></table></div>
+        {% else %}
+        <div class="empty-state"><span class="empty-icon">♣</span><p>No sessions yet. <a href="{{ url_for('add_session') }}">Add your first one!</a></p></div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const data = {{ cumulative | tojson }};
+    if (!data.length) return;
+    const ctx = document.getElementById('cumulativeChart').getContext('2d');
+    const values = data.map(d => d.cumulative);
+    new Chart(ctx, {
+        type: 'line',
+        data: { labels: data.map(d => d.date), datasets: [{
+            label: 'Cumulative P/L ({{ display_currency }})', data: values,
+            borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.08)',
+            borderWidth: 2.5, pointRadius: data.length > 30 ? 0 : 4, pointHoverRadius: 6,
+            pointBackgroundColor: '#10b981', fill: true, tension: 0.3,
+            segment: { borderColor: function(ctx) { return ctx.p1.parsed.y < 0 ? '#ef4444' : '#10b981'; } }
+        }] },
+        options: { responsive: true, maintainAspectRatio: false,
+            interaction: { intersect: false, mode: 'index' },
+            plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1a1a2e', titleColor: '#e2e8f0', bodyColor: '#e2e8f0', cornerRadius: 8, padding: 12, callbacks: { label: function(ctx) { return '{{ currency_symbol }}' + ctx.parsed.y.toFixed(2); } } } },
+            scales: { x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#94a3b8', maxRotation: 45, maxTicksLimit: 12 } }, y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#94a3b8', callback: v => '{{ currency_symbol }}' + v } } }
+        }
+    });
+});
+</script>
+{% endblock %}
