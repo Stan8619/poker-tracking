@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% block title %}Start Game — {{ team.name }}{% endblock %}{% block content %}
+<div class="form-page"><div class="form-card" style="max-width:700px">
+    <h1>Start On-Going Game</h1>
+    <form method="POST" id="gameForm" onsubmit="return validateGame()">
+        <div class="form-row">
+            <div class="form-group flex-1"><label>Chips / Buy-in</label><input type="number" step="1" name="chips_per_buyin" required min="1"></div>
+            <div class="form-group flex-1"><label>Buy-in value</label><input type="number" step="0.01" name="buyin_value" required min="0.01"></div>
+            <div class="form-group flex-1"><label>Currency</label><select name="currency">{% for c in CURRENCIES %}<option value="{{ c }}" {% if default_currency==c %}selected{% endif %}>{{ CURRENCY_SYMBOLS[c] }} {{ c }}</option>{% endfor %}</select></div>
+        </div>
+        <h2 style="margin:1.5rem 0 .75rem;font-size:1.05rem">Players</h2>
+        <div id="playersContainer"></div>
+        <div class="add-row-buttons">
+            <button type="button" class="btn btn-sm btn-ghost" onclick="addP('member')">+ Member</button>
+            <button type="button" class="btn btn-sm btn-ghost" onclick="addP('external')">+ External New</button>
+        </div>
+        <div class="form-actions" style="margin-top:2rem"><a href="{{ url_for('team_dashboard', tid=team.id) }}" class="btn btn-ghost">Cancel</a><button type="submit" class="btn btn-primary">Start Game</button></div>
+    </form>
+</div></div>{% endblock %}
+{% block scripts %}<script>
+const rawMembers={{ members|tojson }};const extNames={{ ext_names|tojson }};let ri=0;
+var allPlayers=[];
+rawMembers.forEach(function(m){allPlayers.push({type:'member',id:m.id,label:m.username,sort:m.username.toLowerCase()});});
+extNames.forEach(function(n){allPlayers.push({type:'external_list',name:n,label:'Ext-'+n,sort:n.toLowerCase()});});
+allPlayers.sort(function(a,b){return a.sort<b.sort?-1:a.sort>b.sort?1:0;});
+var comboOpts='<option value="">Select...</option>'+allPlayers.map(function(m){
+    var val=m.type==='member'?'m:'+m.id:'e:'+m.name;
+    return'<option value="'+val+'">'+m.label+'</option>';
+}).join('');
+
+function addP(pt){var i=ri++;var c=document.getElementById('playersContainer');var d=document.createElement('div');d.className='inline-form';d.style.marginBottom='.5rem';d.dataset.idx=i;
+    var h;
+    if(pt==='member'||pt==='external_list'){
+        h='<select name="member_combo_'+i+'" class="kp-input" required onchange="updatePType('+i+',this)">'+comboOpts+'</select>'
+            +'<input type="hidden" name="player_type_'+i+'" value="member">'
+            +'<input type="hidden" name="member_id_'+i+'" value="">'
+            +'<input type="hidden" name="ext_list_name_'+i+'" value="">';
+    } else {
+        h='<input type="hidden" name="player_type_'+i+'" value="external">'
+            +'<span class="ext-prefix">Ext-</span><input type="text" name="external_name_'+i+'" class="kp-input" placeholder="Name" required>';
+    }
+    h+=' <button type="button" class="btn-remove" onclick="this.parentElement.remove()">✕</button>';
+    d.innerHTML=h;c.appendChild(d);}
+function updatePType(idx,sel){
+    var v=sel.value;var d=sel.closest('.inline-form');
+    var tI=d.querySelector('[name="player_type_'+idx+'"]');
+    var mI=d.querySelector('[name="member_id_'+idx+'"]');
+    var eI=d.querySelector('[name="ext_list_name_'+idx+'"]');
+    if(v.startsWith('m:')){tI.value='member';mI.value=v.substring(2);eI.value='';}
+    else if(v.startsWith('e:')){tI.value='external_list';mI.value='';eI.value=v.substring(2);}
+    else{tI.value='member';mI.value='';eI.value='';}
+}
+function validateGame(){return document.querySelectorAll('#playersContainer .inline-form').length>=2||confirm('Less than 2 players?');}
+addP('member');addP('member');
+</script>{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% block title %}KP Event — {{ team.name }}{% endblock %}{% block content %}
+<div class="dashboard">
+    <div class="section-header"><h2>Kitchen Poker — {{ event.event_date }}</h2>
+    <div class="header-actions">
+        <button type="button" class="btn btn-sm btn-ghost" onclick="exportEventImage()">📷 Image</button>
+        {% if is_admin %}<a href="{{ url_for('kitchen_poker_edit', tid=team.id, eid=event.id) }}" class="btn btn-sm btn-ghost">✎ Edit</a>
+        <form method="POST" action="{{ url_for('kitchen_poker_delete', tid=team.id, eid=event.id) }}" style="display:inline"><button class="btn btn-sm btn-danger-sm" onclick="return confirm('Delete this event? Imported sessions will not be affected.')">🗑 Delete</button></form>{% endif %}
+        <a href="{{ url_for('kitchen_poker_list', tid=team.id) }}" class="btn btn-sm btn-ghost">← Back</a>
+    </div></div>
+    <div id="eventCapture">
+    <div class="kpi-grid">
+        <div class="kpi-card"><span class="kpi-label">Status</span><span class="badge badge-status-{{ event.status }}" style="font-size:1.1rem">{{ event.status|capitalize }}</span>{% if event.validator_name %}<span class="text-muted" style="font-size:.8rem">by {{ event.validator_name }}</span>{% endif %}</div>
+        <div class="kpi-card"><span class="kpi-label">Created by</span><span>{{ event.creator_name }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Currency</span><span>{{ event.currency }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Rates</span><span class="text-muted" style="font-size:.85rem">EUR→USD: {{ "%.4f"|format(event.rate_eur_usd) }} | EUR→GBP: {{ "%.4f"|format(event.rate_eur_gbp) }}</span></div>
+    </div>
+    <div class="sessions-section"><h2 style="margin-bottom:1rem">Results — {{ team.name }} — {{ event.event_date }}</h2>
+    <div class="table-responsive"><table class="sessions-table">
+        <thead><tr><th>Player</th><th class="num-header">Poker</th><th class="num-header">Pizza</th><th class="num-header">Side Bet</th><th class="num-header">Other</th><th class="num-header">Total</th><th>Comment</th></tr></thead>
+        <tbody>{% set ns=namespace(tp=0,tpz=0,tsb=0,to=0,tt=0) %}{% for r in results %}{% set rt=r.poker_result+r.pizza_amount+r.side_bet_amount+r.other_amount %}<tr>
+            <td>{% if r.user_id %}{{ r.username }}{% else %}<span class="ext-tag">Ext-{{ r.external_name }}</span>{% endif %}</td>
+            <td class="num-cell {% if r.poker_result>=0 %}positive{% else %}negative{% endif %}">{{ r.poker_result|fmt(CURRENCY_SYMBOLS[event.currency]) }}</td>
+            <td class="num-cell {% if r.pizza_amount>=0 %}positive{% else %}negative{% endif %}">{{ r.pizza_amount|fmt(CURRENCY_SYMBOLS[event.currency]) }}</td>
+            <td class="num-cell {% if r.side_bet_amount>=0 %}positive{% else %}negative{% endif %}">{{ r.side_bet_amount|fmt(CURRENCY_SYMBOLS[event.currency]) }}</td>
+            <td class="num-cell {% if r.other_amount>=0 %}positive{% else %}negative{% endif %}">{{ r.other_amount|fmt(CURRENCY_SYMBOLS[event.currency]) }}</td>
+            <td class="num-cell {% if rt>=0 %}positive{% else %}negative{% endif %}"><strong>{{ rt|fmt(CURRENCY_SYMBOLS[event.currency]) }}</strong></td>
+            <td class="text-muted">{{ r.comment or '—' }}</td>
+        </tr>{% set ns.tp=ns.tp+r.poker_result %}{% set ns.tpz=ns.tpz+r.pizza_amount %}{% set ns.tsb=ns.tsb+r.side_bet_amount %}{% set ns.to=ns.to+r.other_amount %}{% set ns.tt=ns.tt+rt %}{% endfor %}</tbody>
+        <tfoot><tr class="total-row"><td><strong>Total</strong></td><td class="num-cell">{{ ns.tp|round(2)|fmt(CURRENCY_SYMBOLS[event.currency]) }}</td><td class="num-cell">{{ ns.tpz|round(2)|fmt(CURRENCY_SYMBOLS[event.currency]) }}</td><td class="num-cell">{{ ns.tsb|round(2)|fmt(CURRENCY_SYMBOLS[event.currency]) }}</td><td class="num-cell">{{ ns.to|round(2)|fmt(CURRENCY_SYMBOLS[event.currency]) }}</td><td class="num-cell"><strong>{{ ns.tt|round(2)|fmt(CURRENCY_SYMBOLS[event.currency]) }}</strong></td><td></td></tr></tfoot>
+    </table></div></div>
+    </div><!-- end eventCapture -->
+    {% if is_admin and event.status=='pending' %}<div class="admin-actions">
+        <form method="POST" action="{{ url_for('kitchen_poker_validate', tid=team.id, eid=event.id) }}" style="display:inline"><button class="btn btn-primary">✓ Validate</button></form>
+        <form method="POST" action="{{ url_for('kitchen_poker_reject', tid=team.id, eid=event.id) }}" style="display:inline"><button class="btn btn-danger-sm" onclick="return confirm('Reject?')">✕ Reject</button></form>
+    </div>{% endif %}
+    {% if event.status=='validated' and has_poker_result and not already_imported %}
+    <div class="import-section"><h3>Import to Your Sessions</h3><p class="text-muted">Only your <strong>poker result</strong> will be imported (pizza, side bet, other excluded).</p>
+    <form method="POST" action="{{ url_for('kitchen_poker_import', tid=team.id, eid=event.id) }}"><button class="btn btn-primary btn-sm" onclick="return confirm('Import poker result?')">Import to My Sessions</button></form></div>
+    {% elif already_imported %}<div class="import-section" style="border-color:var(--border)"><p class="text-muted">✓ Already imported.</p></div>{% endif %}
+</div>{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+function exportEventImage(){
+    var el=document.getElementById('eventCapture');if(!el)return;
+    var trs=el.querySelectorAll('.table-responsive');trs.forEach(function(t){t.style.overflow='visible';t.style.maxWidth='none';});
+    html2canvas(el,{backgroundColor:'#0d0f1a',scale:2,scrollX:0,scrollY:-window.scrollY,windowWidth:el.scrollWidth+40}).then(function(canvas){
+        trs.forEach(function(t){t.style.overflow='';t.style.maxWidth='';});
+        var link=document.createElement('a');
+        link.download='kp_{{ team.name|replace(" ","_") }}_{{ event.event_date }}.png';
+        link.href=canvas.toDataURL();link.click();
+    });
+}
+</script>
+{% endblock %}

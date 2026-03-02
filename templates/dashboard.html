@@ -1,71 +1,69 @@
-{% extends "base.html" %}
-{% block title %}Dashboard — Poker Tracking{% endblock %}
-{% block content %}
+{% extends "base.html" %}{% block title %}Dashboard{% endblock %}{% block content %}
 <div class="dashboard">
+    {% if not is_own %}<div class="viewing-banner">Viewing {{ target_user.username }}'s dashboard</div>{% endif %}
     <div class="filters-bar"><form method="GET" class="filters-form">
-        <div class="filter-group"><label for="currency">Display in</label><select name="currency" id="currency" onchange="this.form.submit()"><option value="EUR" {% if display_currency=='EUR' %}selected{% endif %}>€ EUR</option><option value="USD" {% if display_currency=='USD' %}selected{% endif %}>$ USD</option><option value="GBP" {% if display_currency=='GBP' %}selected{% endif %}>£ GBP</option></select></div>
-        <div class="filter-group"><label for="year">Year</label><select name="year" id="year" onchange="this.form.submit()"><option value="">All Years</option>{% for y in years %}<option value="{{ y }}" {% if year_filter==y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
-        <div class="filter-group"><label for="month">Month</label><select name="month" id="month" onchange="this.form.submit()"><option value="">All Months</option>{% for m in range(1, 13) %}<option value="{{ m }}" {% if month_filter==m|string %}selected{% endif %}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1] }}</option>{% endfor %}</select></div>
+        <div class="filter-group"><label>Year</label><select name="year" onchange="this.form.submit()"><option value="">All</option>{% for y in years %}<option value="{{ y }}" {% if year_filter==y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+        <div class="filter-group"><label>Month</label><select name="month" onchange="this.form.submit()"><option value="">All</option>{% for m in range(1,13) %}<option value="{{ m }}" {% if month_filter==m|string %}selected{% endif %}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1] }}</option>{% endfor %}</select></div>
+        <div class="filter-group"><label>Type</label><select name="poker_type" onchange="this.form.submit()"><option value="">All</option>{% for pt in poker_types %}<option value="{{ pt }}" {% if type_filter==pt %}selected{% endif %}>{{ pt }}</option>{% endfor %}</select></div>
+        <div class="filter-group"><label>Currency</label><select name="currency" onchange="this.form.submit()">{% for c in CURRENCIES %}<option value="{{ c }}" {% if display_currency==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+        <div class="filter-group"><label>Decimals</label><select id="decToggle" onchange="toggleDecimals()"><option value="1">Yes</option><option value="0">No</option></select></div>
+        {% if is_own %}<a href="{{ url_for('add_session') }}" class="btn btn-sm btn-primary filter-add-btn">+ Add</a>{% endif %}
+        <button type="button" class="btn btn-xs btn-ghost" onclick="exportImage('dashCapture')">📷 Image</button>
     </form></div>
+    <div id="dashCapture">
     <div class="kpi-grid">
-        <div class="kpi-card"><span class="kpi-label">Total P/L</span><span class="kpi-value {% if total >= 0 %}positive{% else %}negative{% endif %}">{{ currency_symbol }}{{ "%.2f"|format(total) }}</span></div>
-        <div class="kpi-card"><span class="kpi-label">Sessions Played</span><span class="kpi-value neutral">{{ session_count }}</span></div>
-        <div class="kpi-card"><span class="kpi-label">Avg per Session</span><span class="kpi-value {% if avg >= 0 %}positive{% else %}negative{% endif %}">{{ currency_symbol }}{{ "%.2f"|format(avg) }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Sessions</span><span class="kpi-value neutral">{{ session_count }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Total P&L</span><span class="kpi-value {% if total>=0 %}positive{% else %}negative{% endif %}" data-val="{{ total }}">{{ total|fmt(currency_symbol) }}</span></div>
+        <div class="kpi-card"><span class="kpi-label">Avg / Session</span><span class="kpi-value {% if avg>=0 %}positive{% else %}negative{% endif %}" data-val="{{ avg }}">{{ avg|fmt(currency_symbol) }}</span></div>
     </div>
-    <div class="chart-section"><h2>Cumulative Results</h2><div class="chart-wrapper"><canvas id="cumulativeChart"></canvas></div></div>
     {% if type_stats %}
-    <div class="type-stats-section"><h2>Results by Poker Type</h2><div class="type-stats-grid">
-        {% for ptype, stats in type_stats.items() %}
-        <div class="type-card"><h3>{{ ptype }}</h3>
-            <div class="type-detail"><span>Total</span><strong class="{% if stats.total >= 0 %}positive{% else %}negative{% endif %}">{{ currency_symbol }}{{ "%.2f"|format(stats.total) }}</strong></div>
-            <div class="type-detail"><span>Sessions</span><strong>{{ stats.count }}</strong></div>
-            <div class="type-detail"><span>Wins / Losses</span><strong><span class="positive">{{ stats.wins }}</span> / <span class="negative">{{ stats.losses }}</span></strong></div>
-            <div class="type-detail"><span>Win Rate</span><strong>{{ "%.0f"|format(stats.wins / stats.count * 100) }}%</strong></div>
-        </div>
-        {% endfor %}
-    </div></div>
+    <div class="type-stats-section"><h2>Stats by Type</h2><div class="type-stats-grid">
+        {% for pt, s in type_stats.items() %}
+        <div class="type-card"><h3>{{ pt }}</h3>
+            <div class="type-detail"><span>Sessions</span><strong>{{ s.count }}</strong></div>
+            <div class="type-detail"><span>Total</span><strong class="{% if s.total>=0 %}positive{% else %}negative{% endif %}" data-val="{{ s.total }}">{{ s.total|fmt(currency_symbol) }}</strong></div>
+            <div class="type-detail"><span>Avg / Session</span><strong class="{% if s.avg>=0 %}positive{% else %}negative{% endif %}" data-val="{{ s.avg }}">{{ s.avg|fmt(currency_symbol) }}</strong></div>
+            <div class="type-detail"><span>Win Rate</span><strong>{{ ((s.wins/s.count)*100)|round|int }}%</strong></div>
+        </div>{% endfor %}
+    </div></div>{% endif %}
+    {% if cumulative %}
+    <div class="chart-section"><h2>Cumulative P&L</h2><div class="chart-wrapper"><canvas id="plChart"></canvas></div></div>
     {% endif %}
+    </div><!-- end dashCapture -->
     <div class="sessions-section">
-        <div class="section-header"><h2>Session History</h2><a href="{{ url_for('add_session') }}" class="btn btn-primary btn-sm">+ Add Session</a></div>
+        <div class="section-header"><h2>Sessions</h2><div class="header-actions"><a href="{{ url_for('export_sessions_csv', currency=display_currency) }}" class="btn btn-xs btn-ghost">⬇ CSV</a></div></div>
         {% if sessions %}
-        <div class="table-responsive"><table class="sessions-table"><thead><tr><th>Date</th><th>Type</th><th>Location</th><th>Original</th><th>Converted ({{ display_currency }})</th><th></th></tr></thead><tbody>
-            {% for s in sessions %}<tr>
-                <td>{{ s.session_date }}</td>
-                <td><span class="badge badge-{{ s.poker_type|lower|replace(' ', '-') }}">{{ s.poker_type }}</span></td>
-                <td>{{ s.location or '—' }}</td>
-                <td>{% set sym = {'EUR':'€','USD':'$','GBP':'£'}[s.currency] %}<span class="{% if s.net_result >= 0 %}positive{% else %}negative{% endif %}">{{ sym }}{{ "%.2f"|format(s.net_result) }}</span></td>
-                <td><span class="{% if s.converted >= 0 %}positive{% else %}negative{% endif %} converted-value">{{ currency_symbol }}{{ "%.2f"|format(s.converted) }}</span></td>
-                <td><a href="{{ url_for('edit_session', sid=s.id) }}" class="edit-link">✎</a></td>
-            </tr>{% endfor %}
-        </tbody></table></div>
-        {% else %}
-        <div class="empty-state"><span class="empty-icon">♣</span><p>No sessions yet. <a href="{{ url_for('add_session') }}">Add your first one!</a></p></div>
-        {% endif %}
+        <div class="table-responsive"><table class="sessions-table">
+            <thead><tr><th>Date</th><th>Type</th><th class="num-header">Buy-in</th><th class="num-header">Result</th><th class="num-header">{{ display_currency }}</th><th>Location</th><th>Comment</th><th></th></tr></thead>
+            <tbody>{% for s in sessions %}<tr>
+                <td>{{ s.session_date }}</td><td><span class="badge badge-{{ s.poker_type|lower|replace(' ','-') }}">{{ s.poker_type }}</span></td>
+                <td class="num-cell text-muted">{% if s.buy_in %}{{ CURRENCY_SYMBOLS[s.currency] }}{{ s.buy_in|nf }}{% else %}—{% endif %}</td>
+                <td class="num-cell">{{ CURRENCY_SYMBOLS[s.currency] }}{{ s.net_result|nf }}</td>
+                <td class="num-cell {% if s.converted>=0 %}positive{% else %}negative{% endif %}" data-val="{{ s.converted }}"><strong>{{ s.converted|fmt(currency_symbol) }}</strong></td>
+                <td class="text-muted">{{ s.location_city }}{% if s.location_venue %} · {{ s.location_venue }}{% endif %}</td>
+                <td class="text-muted">{{ s.comment }}</td>
+                <td>{% if is_own %}<a href="{{ url_for('edit_session', sid=s.id) }}" class="edit-link">✎</a>{% endif %}</td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}<div class="empty-state"><span class="empty-icon">♠</span><p>No sessions. <a href="{{ url_for('add_session') }}">Add one!</a></p></div>{% endif %}
     </div>
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const data = {{ cumulative | tojson }};
-    if (!data.length) return;
-    const ctx = document.getElementById('cumulativeChart').getContext('2d');
-    const values = data.map(d => d.cumulative);
-    new Chart(ctx, {
-        type: 'line',
-        data: { labels: data.map(d => d.date), datasets: [{
-            label: 'Cumulative P/L ({{ display_currency }})', data: values,
-            borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.08)',
-            borderWidth: 2.5, pointRadius: data.length > 30 ? 0 : 4, pointHoverRadius: 6,
-            pointBackgroundColor: '#10b981', fill: true, tension: 0.3,
-            segment: { borderColor: function(ctx) { return ctx.p1.parsed.y < 0 ? '#ef4444' : '#10b981'; } }
-        }] },
-        options: { responsive: true, maintainAspectRatio: false,
-            interaction: { intersect: false, mode: 'index' },
-            plugins: { legend: { display: false }, tooltip: { backgroundColor: '#1a1a2e', titleColor: '#e2e8f0', bodyColor: '#e2e8f0', cornerRadius: 8, padding: 12, callbacks: { label: function(ctx) { return '{{ currency_symbol }}' + ctx.parsed.y.toFixed(2); } } } },
-            scales: { x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#94a3b8', maxRotation: 45, maxTicksLimit: 12 } }, y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#94a3b8', callback: v => '{{ currency_symbol }}' + v } } }
-        }
+{% if cumulative %}
+new Chart(document.getElementById('plChart'),{type:'line',data:{labels:{{ cumulative|map(attribute='date')|list|tojson }},datasets:[{label:'Cumulative P&L',data:{{ cumulative|map(attribute='cumulative')|list|tojson }},borderColor:'#6366f1',backgroundColor:'rgba(99,102,241,0.1)',fill:true,tension:0.3,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#64748b'},grid:{color:'rgba(42,47,74,0.5)'}},y:{ticks:{color:'#64748b'},grid:{color:'rgba(42,47,74,0.5)'}}}}});
+{% endif %}
+function toggleDecimals(){var d=document.getElementById('decToggle').value==='1';document.cookie='decimal_pref='+(d?'1':'0')+';path=/;max-age=31536000';document.querySelectorAll('[data-val]').forEach(function(el){var v=parseFloat(el.dataset.val);var s='{{ currency_symbol }}';var txt;if(v>0)txt='+'+s+(d?v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):Math.round(v).toLocaleString());else if(v<0)txt='-'+s+(d?Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):Math.abs(Math.round(v)).toLocaleString());else txt=s+'0';el.innerHTML=el.querySelector('strong')?'<strong>'+txt+'</strong>':txt;});}
+(function(){var m=document.cookie.match(/decimal_pref=([01])/);if(m){document.getElementById('decToggle').value=m[1];toggleDecimals();}})();
+function exportImage(id){
+    var el=document.getElementById(id);if(!el)return;
+    var trs=el.querySelectorAll('.table-responsive');trs.forEach(function(t){t.style.overflow='visible';t.style.maxWidth='none';});
+    html2canvas(el,{backgroundColor:'#0d0f1a',scale:2,scrollX:0,scrollY:-window.scrollY,windowWidth:el.scrollWidth+40}).then(function(canvas){
+        trs.forEach(function(t){t.style.overflow='';t.style.maxWidth='';});
+        var link=document.createElement('a');link.download='dashboard.png';link.href=canvas.toDataURL();link.click();
     });
-});
-</script>
-{% endblock %}
+}
+{% if is_own %}if(window.renderOfflineRows)renderOfflineRows('{{ currency_symbol }}');{% endif %}
+</script>{% endblock %}

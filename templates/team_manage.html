@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% block title %}Manage — {{ team.name }}{% endblock %}{% block content %}
+<div class="dashboard">
+    <div class="section-header"><h2>Manage: {{ team.name }}</h2><a href="{{ url_for('team_dashboard', tid=team.id) }}" class="btn btn-sm btn-ghost">← Back</a></div>
+    <div class="sessions-section"><h2 style="margin-bottom:1rem">Members</h2>
+    <div class="table-responsive"><table class="sessions-table"><thead><tr><th>User</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead><tbody>
+    {% for m in members %}<tr>
+        <td><strong>{{ m.username }}</strong></td><td class="text-muted">{{ m.email }}</td>
+        <td><span class="badge badge-role-{{ m.role }}">{{ m.role }}</span></td>
+        <td class="actions-cell">{% if m.role == 'pending' %}
+            <form method="POST" action="{{ url_for('team_accept', tid=team.id, uid=m.id) }}" style="display:inline"><button class="btn btn-xs btn-primary">Accept</button></form>
+            <form method="POST" action="{{ url_for('team_reject', tid=team.id, uid=m.id) }}" style="display:inline"><button class="btn btn-xs btn-danger-sm">Reject</button></form>
+        {% elif m.role == 'member' %}
+            <form method="POST" action="{{ url_for('team_promote', tid=team.id, uid=m.id) }}" style="display:inline"><button class="btn btn-xs btn-ghost">Promote</button></form>
+            <form method="POST" action="{{ url_for('team_remove', tid=team.id, uid=m.id) }}" style="display:inline"><button class="btn btn-xs btn-danger-sm" onclick="return confirm('Remove?')">Remove</button></form>
+        {% elif m.role == 'admin' and m.id != current_uid %}
+            <form method="POST" action="{{ url_for('team_demote', tid=team.id, uid=m.id) }}" style="display:inline"><button class="btn btn-xs btn-ghost">Demote</button></form>
+        {% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div></div>
+
+    {% if unmerged_ext %}<div class="sessions-section"><h2 style="margin-bottom:1rem">External Players (Unmerged)</h2>
+    {% for e in unmerged_ext %}<form method="POST" action="{{ url_for('merge_ext', tid=team.id) }}" class="inline-form" style="margin-bottom:.5rem">
+        <span class="ext-tag">Ext-{{ e }}</span><input type="hidden" name="external_name" value="{{ e }}">
+        <span>→ merge to</span><select name="merge_to_user_id">{% for m in active_members %}<option value="{{ m.id }}">{{ m.username }}</option>{% endfor %}</select>
+        <button class="btn btn-xs btn-primary">Merge</button>
+    </form>{% endfor %}</div>{% endif %}
+
+    {% if merges %}<div class="sessions-section"><h2 style="margin-bottom:1rem">Merged Players</h2>
+    {% for m in merges %}<div class="inline-form" style="margin-bottom:.5rem">
+        <span class="ext-tag">Ext-{{ m.external_name }}</span><span>→ {{ m.merged_to_name }}</span>
+        <form method="POST" action="{{ url_for('unmerge_ext', tid=team.id) }}" style="display:inline"><input type="hidden" name="external_name" value="{{ m.external_name }}"><button class="btn btn-xs btn-danger-sm">Unmerge</button></form>
+    </div>{% endfor %}</div>{% endif %}
+
+    <div class="sessions-section" style="border-color:rgba(239,68,68,0.2)">
+        <h2 style="margin-bottom:1rem;color:var(--red)">Danger Zone</h2>
+        {% if delete_requester %}
+        <p style="margin-bottom:.75rem">⚠ Deletion requested by <strong>{{ delete_requester.username }}</strong>. {% if team.delete_requested_by == current_uid %}Waiting for another admin to confirm.{% else %}You can confirm or cancel.{% endif %}</p>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            {% if team.delete_requested_by != current_uid %}
+            <form method="POST" action="{{ url_for('archive_team', tid=team.id) }}" style="display:inline"><button class="btn btn-sm btn-danger" style="width:auto" onclick="return confirm('Confirm deletion of team {{ team.name }}?')">✓ Confirm Deletion</button></form>
+            {% endif %}
+            <form method="POST" action="{{ url_for('cancel_archive_request', tid=team.id) }}" style="display:inline"><button class="btn btn-sm btn-ghost">Cancel Request</button></form>
+        </div>
+        {% else %}
+        <p class="text-muted" style="margin-bottom:.75rem">Archive this team and all its data. {% if admin_count >= 2 %}Since there are {{ admin_count }} admins, a second admin must confirm the deletion.{% endif %}</p>
+        <form method="POST" action="{{ url_for('archive_team', tid=team.id) }}"><button class="btn btn-sm btn-danger" style="width:auto" onclick="return confirm('{% if admin_count >= 2 %}Request deletion of team {{ team.name }}? A second admin must confirm.{% else %}Archive team {{ team.name }}? You can restore it later.{% endif %}')">🗑 {% if admin_count >= 2 %}Request Deletion{% else %}Archive Team{% endif %}</button></form>
+        {% endif %}
+    </div>
+</div>{% endblock %}

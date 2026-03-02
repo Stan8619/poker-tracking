@@ -1,0 +1,97 @@
+{% extends "base.html" %}{% block title %}New Kitchen Poker — {{ team.name }}{% endblock %}{% block content %}
+<div class="form-page"><div class="form-card" style="max-width:960px">
+    <h1>New Kitchen Poker Event — {{ team.name }}</h1>
+    <form method="POST" id="kpForm" onsubmit="return validateForm()">
+        <div class="form-row">
+            <div class="form-group flex-1"><label>Date</label><input type="date" name="event_date" required value="{{ prefill.event_date if prefill else today }}"></div>
+            <div class="form-group flex-1"><label>Currency</label><select id="currency" name="currency">{% for c in CURRENCIES %}<option value="{{ c }}" {% if (prefill and prefill.currency==c) or (not prefill and default_currency==c) %}selected{% endif %}>{{ CURRENCY_SYMBOLS[c] }} {{ c }}</option>{% endfor %}</select></div>
+            <div class="form-group flex-1"><label>Input Mode</label><select id="input_mode" name="input_mode" onchange="toggleChips()"><option value="net" {% if prefill and prefill.input_mode=='net' %}selected{% endif %}>Net Result</option><option value="chips">Chips</option></select></div>
+        </div>
+        <div id="chipsConfig" style="display:none" class="form-row">
+            <div class="form-group flex-1"><label>Chips / Buy-in</label><input type="number" step="1" id="chips_per_buyin" name="chips_per_buyin" oninput="recalcAll()"></div>
+            <div class="form-group flex-1"><label>Buy-in value</label><input type="number" step="0.01" id="buyin_value" name="buyin_value" oninput="recalcAll()"></div>
+        </div>
+        <h2 style="margin:1.5rem 0 .75rem;font-size:1.05rem">Player Results</h2>
+        <div class="kp-table-header desktop-only"><span class="kp-h-player">Player</span><span class="kp-h-num" id="pokerHeader">Poker</span><span class="kp-h-num">Pizza</span><span class="kp-h-num">Side Bet</span><span class="kp-h-num">Other</span><span class="kp-h-num">Total</span><span class="kp-h-cmt">Comment</span><span class="kp-h-x"></span></div>
+        <div id="resultsContainer"></div>
+        <div class="kp-totals-row" id="totalsRow">
+            <span class="kp-h-player"><strong>Totals</strong></span>
+            <span class="kp-h-num" id="totalPoker">0.00</span><span class="kp-h-num" id="totalPizza">0.00</span><span class="kp-h-num" id="totalSideBet">0.00</span><span class="kp-h-num" id="totalOther">0.00</span><span class="kp-h-num" id="totalAll">0.00</span><span class="kp-h-cmt"></span><span class="kp-h-x"></span>
+        </div>
+        <div id="zeroSumAlert" class="zero-sum-alert" style="display:none">⚠ All category totals must be zero before submitting.</div>
+        <div class="add-row-buttons">
+            <button type="button" class="btn btn-sm btn-ghost" onclick="addRow('member')">+ Member</button>
+            <button type="button" class="btn btn-sm btn-ghost" onclick="addRow('external')">+ External New</button>
+        </div>
+        <div class="form-actions" style="margin-top:2rem"><a href="{{ url_for('kitchen_poker_list', tid=team.id) }}" class="btn btn-ghost">Cancel</a><button type="submit" class="btn btn-primary" id="submitBtn">Submit</button></div>
+    </form>
+</div></div>{% endblock %}
+{% block scripts %}<script>
+const rawMembers={{ members|tojson }};const extNames={{ ext_names|tojson }};const prefill={{ prefill|tojson if prefill else 'null' }};let rowIdx=0;
+/* Build combined sorted list: members + ext names */
+var allMembers=[];
+rawMembers.forEach(function(m){allMembers.push({type:'member',id:m.id,label:m.username,sort:m.username.toLowerCase()});});
+extNames.forEach(function(n){allMembers.push({type:'external_list',name:n,label:'Ext-'+n,sort:n.toLowerCase()});});
+allMembers.sort(function(a,b){return a.sort<b.sort?-1:a.sort>b.sort?1:0;});
+
+function toggleChips(){var c=document.getElementById('input_mode').value==='chips';document.getElementById('chipsConfig').style.display=c?'flex':'none';document.getElementById('pokerHeader').textContent=c?'Poker (chips)':'Poker';recalcAll();}
+function addRow(pt,pf){
+    var idx=rowIdx++;var c=document.getElementById('resultsContainer');var div=document.createElement('div');div.className='kp-player-card';div.dataset.idx=idx;
+    var ph;
+    if(pt==='member'||pt==='external_list'){
+        var selMid=pf?pf.user_id:'';var selExt=pf?pf.external_name:'';
+        ph='<select name="member_combo_'+idx+'" class="kp-input" required onchange="updateMemberType('+idx+',this)">'
+            +'<option value="">Select...</option>'
+            +allMembers.map(function(m){
+                var val=m.type==='member'?'m:'+m.id:'e:'+m.name;
+                var sel='';
+                if(m.type==='member'&&m.id==selMid)sel=' selected';
+                else if(m.type==='external_list'&&m.name==selExt)sel=' selected';
+                return'<option value="'+val+'"'+sel+'>'+m.label+'</option>';
+            }).join('')+'</select>'
+            +'<input type="hidden" name="player_type_'+idx+'" value="member">'
+            +'<input type="hidden" name="member_id_'+idx+'" value="'+(selMid||'')+'">'
+            +'<input type="hidden" name="ext_list_name_'+idx+'" value="'+(selExt||'')+'">';
+    } else {
+        var en=pf?pf.external_name:'';
+        ph='<input type="hidden" name="player_type_'+idx+'" value="external">'
+            +'<span class="ext-prefix">Ext-</span><input type="text" name="external_name_'+idx+'" class="kp-input" placeholder="Name" value="'+en+'" required>';
+    }
+    var pk=pf?pf.poker_result:0;
+    div.innerHTML='<div class="kp-field kp-field-player"><label class="mobile-label">Player</label>'+ph+'</div>'
+        +'<div class="kp-field kp-field-num"><label class="mobile-label">Poker</label><input type="number" step="0.01" name="poker_'+idx+'" class="kp-input num-input" value="'+pk+'" oninput="recalcAll()"></div>'
+        +'<div class="kp-field kp-field-num"><label class="mobile-label">Pizza</label><input type="number" step="0.01" name="pizza_'+idx+'" class="kp-input num-input" value="0" oninput="recalcAll()"></div>'
+        +'<div class="kp-field kp-field-num"><label class="mobile-label">Side Bet</label><input type="number" step="0.01" name="sidebet_'+idx+'" class="kp-input num-input" value="0" oninput="recalcAll()"></div>'
+        +'<div class="kp-field kp-field-num"><label class="mobile-label">Other</label><input type="number" step="0.01" name="other_'+idx+'" class="kp-input num-input" value="0" oninput="recalcAll()"></div>'
+        +'<div class="kp-field kp-field-total"><label class="mobile-label">Total</label><span class="row-total" id="rowTotal_'+idx+'">'+pk.toFixed(2)+'</span></div>'
+        +'<div class="kp-field kp-field-cmt"><label class="mobile-label">Comment</label><input type="text" name="comment_'+idx+'" class="kp-input"></div>'
+        +'<div class="kp-field kp-field-x"><button type="button" class="btn-remove" onclick="this.closest(\'.kp-player-card\').remove();recalcAll();">✕</button></div>';
+    c.appendChild(div);recalcAll();
+}
+function updateMemberType(idx,sel){
+    var v=sel.value;var card=sel.closest('.kp-player-card');
+    var typeInput=card.querySelector('[name="player_type_'+idx+'"]');
+    var midInput=card.querySelector('[name="member_id_'+idx+'"]');
+    var extInput=card.querySelector('[name="ext_list_name_'+idx+'"]');
+    if(v.startsWith('m:')){typeInput.value='member';midInput.value=v.substring(2);extInput.value='';}
+    else if(v.startsWith('e:')){typeInput.value='external_list';midInput.value='';extInput.value=v.substring(2);}
+    else{typeInput.value='member';midInput.value='';extInput.value='';}
+}
+function getConv(){if(document.getElementById('input_mode').value!=='chips')return 1;var c=parseFloat(document.getElementById('chips_per_buyin').value)||1;var b=parseFloat(document.getElementById('buyin_value').value)||0;return b/c;}
+function recalcAll(){
+    var cards=document.querySelectorAll('.kp-player-card');var tP=0,tPz=0,tSB=0,tO=0;var conv=getConv();
+    cards.forEach(function(card){var i=card.dataset.idx;var p=(parseFloat(card.querySelector('[name="poker_'+i+'"]').value)||0)*conv;var pz=parseFloat(card.querySelector('[name="pizza_'+i+'"]').value)||0;var sb=parseFloat(card.querySelector('[name="sidebet_'+i+'"]').value)||0;var o=parseFloat(card.querySelector('[name="other_'+i+'"]').value)||0;
+        var rt=document.getElementById('rowTotal_'+i);if(rt){var t=p+pz+sb+o;rt.textContent=t.toFixed(2);rt.className='row-total '+(t>=0?'positive':'negative');}tP+=p;tPz+=pz;tSB+=sb;tO+=o;});
+    setT('totalPoker',tP);setT('totalPizza',tPz);setT('totalSideBet',tSB);setT('totalOther',tO);setT('totalAll',tP+tPz+tSB+tO);
+    var ok=Math.abs(tP)<0.01&&Math.abs(tPz)<0.01&&Math.abs(tSB)<0.01&&Math.abs(tO)<0.01;
+    document.getElementById('zeroSumAlert').style.display=ok?'none':'block';document.getElementById('submitBtn').disabled=!ok;
+}
+function setT(id,v){var e=document.getElementById(id);e.textContent=v.toFixed(2);e.className='kp-h-num '+(Math.abs(v)<0.01?'total-ok':'total-bad');}
+function validateForm(){recalcAll();if(document.getElementById('zeroSumAlert').style.display!=='none')return false;
+    var cards=document.querySelectorAll('.kp-player-card');var sM=new Set(),sE=new Set();
+    for(var c of cards){var i=c.dataset.idx;var t=c.querySelector('[name="player_type_'+i+'"]').value;
+        if(t==='member'){var v=c.querySelector('[name="member_id_'+i+'"]').value;if(!v)continue;if(sM.has(v)){alert('Duplicate member!');return false;}sM.add(v);}
+        else if(t==='external_list'){var v=c.querySelector('[name="ext_list_name_'+i+'"]').value.toLowerCase();if(!v)continue;if(sE.has(v)){alert('Duplicate external!');return false;}sE.add(v);}
+        else{var v=c.querySelector('[name="external_name_'+i+'"]').value.toLowerCase();if(sE.has(v)){alert('Duplicate external!');return false;}sE.add(v);}}return true;}
+if(prefill&&prefill.players){prefill.players.forEach(function(p){addRow(p.is_member?'member':'external',p);});}else{addRow('member');addRow('member');}
+</script>{% endblock %}

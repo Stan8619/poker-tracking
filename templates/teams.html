@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% block title %}Teams{% endblock %}{% block content %}
+<div class="dashboard">
+    <h1>My Teams</h1>
+    {% if my_teams %}<div class="teams-grid">{% for t in my_teams %}
+    <div class="team-card"><div class="team-card-header"><h3><a href="{{ url_for('team_dashboard', tid=t.id) }}">{{ t.name }}</a>{% if t.notif %} <span class="notif-badge">{{ t.notif }}</span>{% endif %}</h3><span class="badge badge-role-{{ t.role }}">{{ t.role }}</span></div>
+    <div class="team-card-actions">
+        <a href="{{ url_for('team_dashboard', tid=t.id) }}" class="btn btn-xs btn-ghost">Dashboard</a>
+        <a href="{{ url_for('kitchen_poker_add', tid=t.id) }}" class="btn btn-xs btn-primary">+ Team Event</a>
+        <a href="{{ url_for('start_game', tid=t.id) }}" class="btn btn-xs btn-ghost">🎮 On-Going</a>
+        {% if t.role in ('creator','admin') %}<a href="{{ url_for('team_manage', tid=t.id) }}" class="btn btn-xs btn-ghost">Manage</a>{% endif %}
+    </div>
+    <form method="POST" action="{{ url_for('set_home_order', tid=t.id) }}" class="home-order-form">
+        <label class="home-order-label">Home screen</label>
+        <select name="home_order" onchange="this.form.submit()" class="home-order-select">
+            <option value="" {% if not t.home_order %}selected{% endif %}>Hidden</option>
+            <option value="1" {% if t.home_order==1 %}selected{% endif %}>① 1st</option>
+            <option value="2" {% if t.home_order==2 %}selected{% endif %}>② 2nd</option>
+            <option value="3" {% if t.home_order==3 %}selected{% endif %}>③ 3rd</option>
+        </select>
+    </form>
+    </div>{% endfor %}</div>
+    {% else %}<div class="empty-state"><span class="empty-icon">👥</span><p>No teams yet.</p></div>{% endif %}
+
+    {% if archived_teams %}<h2 style="margin-top:2rem">Archived Teams</h2>
+    <div class="teams-grid">{% for t in archived_teams %}<div class="team-card" style="opacity:.6;border-color:var(--red)">
+        <div class="team-card-header"><h3>{{ t.name }}</h3><span class="badge" style="background:var(--red-soft);color:var(--red)">Archived</span></div>
+        <form method="POST" action="{{ url_for('restore_team', tid=t.id) }}"><button class="btn btn-sm btn-primary" onclick="return confirm('Restore team {{ t.name }}?')">↩ Restore</button></form>
+    </div>{% endfor %}</div>{% endif %}
+
+    {% if available %}<h2 style="margin-top:2rem">Join a Team</h2>
+    <div class="teams-grid">{% for t in available %}<div class="team-card"><h3>{{ t.name }}</h3>
+    <form method="POST" action="{{ url_for('join_team', tid=t.id) }}"><button class="btn btn-sm btn-primary">Request to Join</button></form></div>{% endfor %}</div>{% endif %}
+
+    {% if pending %}<h2 style="margin-top:2rem">Pending</h2>
+    <div class="teams-grid">{% for t in pending %}<div class="team-card team-card-pending"><h3>{{ t.name }}</h3><span class="badge badge-pending">Pending</span></div>{% endfor %}</div>{% endif %}
+
+    {% if created_count < 3 %}<h2 style="margin-top:2rem">Create a Team</h2>
+    <div class="form-card-inline"><form method="POST" action="{{ url_for('create_team') }}" class="inline-form"><input type="text" name="team_name" placeholder="Team name" required><button class="btn btn-sm btn-primary">Create</button></form><p class="hint">{{ 3 - created_count }} creation(s) remaining</p></div>{% endif %}
+</div>{% endblock %}

@@ -1,41 +1,51 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#6366f1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>{% block title %}Poker Tracking{% endblock %}</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♠</text></svg>" type="image/svg+xml">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-180.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=6">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='offline.js') }}"></script>
 </head>
 <body>
-    <nav class="navbar">
-        <a href="{{ url_for('dashboard') }}" class="nav-brand"><span class="brand-icon">♠</span> Poker Tracking</a>
-        {% if session.get('user_id') %}
-        <div class="nav-links">
-            <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">Dashboard</a>
-            <a href="{{ url_for('add_session') }}" class="nav-link {% if request.endpoint == 'add_session' %}active{% endif %}">+ New Session</a>
-            <a href="{{ url_for('exchange_rates') }}" class="nav-link {% if request.endpoint == 'exchange_rates' %}active{% endif %}">Rates</a>
-            <div class="nav-user">
-                <span class="nav-username">{{ session.username }}</span>
-                <a href="{{ url_for('logout') }}" class="nav-link nav-logout">Logout</a>
+<nav class="navbar">
+    <a href="{{ url_for('home') }}" class="nav-brand"><span class="brand-icon">♠</span> Poker Tracking</a>
+    {% if session.get('user_id') %}
+    <div class="nav-links" id="navLinks">
+        <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint=='dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{{ url_for('add_session') }}" class="nav-link btn-add-nav">+ Session <span id="offlineBadge" class="offline-badge" style="display:none">0</span></a>
+        <div class="nav-dropdown" id="teamsDropdown">
+            <button class="nav-link nav-dropdown-btn" onclick="toggleDropdown(event)">Teams{% if notif_count %} <span class="notif-badge">{{ notif_count }}</span>{% endif %} ▾</button>
+            <div class="nav-dropdown-menu" id="teamsMenu">
+                {% for t in nav_teams %}<a href="{{ url_for('team_dashboard', tid=t.id) }}" class="dropdown-item">{{ t.name }}{% if t.notif %} <span class="notif-badge">{{ t.notif }}</span>{% endif %}</a>{% endfor %}
+                {% if nav_teams %}<div class="dropdown-divider"></div>{% endif %}
+                {% for t in nav_teams %}<a href="{{ url_for('kitchen_poker_add', tid=t.id) }}" class="dropdown-item" style="color:var(--primary)">+ {{ t.name }} Event</a>{% endfor %}
+                {% if nav_teams %}<div class="dropdown-divider"></div>{% endif %}
+                <a href="{{ url_for('teams') }}" class="dropdown-item dropdown-manage">Teams Management</a>
             </div>
         </div>
-        <button class="nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button>
-        {% endif %}
-    </nav>
-    {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-    <div class="flash-container">
-        {% for cat, msg in messages %}
-        <div class="flash flash-{{ cat }}">{{ msg }}</div>
-        {% endfor %}
+        <a href="{{ url_for('exchange_rates') }}" class="nav-link">Rates</a>
+        {% if is_site_admin %}<a href="{{ url_for('admin_kp_upload') }}" class="nav-link">Admin</a>{% endif %}
+        <div class="nav-user"><a href="{{ url_for('profile') }}" class="nav-username">{{ session.username }}</a><a href="{{ url_for('logout') }}" class="nav-link nav-logout">Logout</a></div>
     </div>
+    <button class="nav-toggle" onclick="document.getElementById('navLinks').classList.toggle('open')">☰</button>
     {% endif %}
-    {% endwith %}
-    <main class="main-content">{% block content %}{% endblock %}</main>
-    <footer class="footer"><p>Poker Tracking &copy; 2026</p></footer>
-    {% block scripts %}{% endblock %}
-</body>
-</html>
+</nav>
+{% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-container">{% for cat, msg in messages %}<div class="flash flash-{{ cat }}">{{ msg }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+<main class="main-content">{% block content %}{% endblock %}</main>
+<footer class="footer"><p>Poker Tracking &copy; 2026</p></footer>
+<script>
+function toggleDropdown(e){e.preventDefault();e.stopPropagation();document.getElementById('teamsMenu').classList.toggle('show');}
+document.addEventListener('click',function(e){var m=document.getElementById('teamsMenu');if(m&&!e.target.closest('#teamsDropdown'))m.classList.remove('show');});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js',{scope:'/'});}
+</script>
+{% block scripts %}{% endblock %}
+</body></html>

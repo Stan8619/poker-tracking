@@ -1,0 +1,76 @@
+{% extends "base.html" %}{% block title %}Home{% endblock %}{% block content %}
+<div class="home-page">
+
+    <section class="home-section">
+        <div class="home-section-hdr"><span>♠</span><h2>My Tracking</h2></div>
+        <div class="hb-grid hb-grid-2">
+            <a href="{{ url_for('dashboard') }}" class="hb">
+                <span class="hb-ico">📊</span>
+                <span class="hb-lbl">Dashboard</span>
+            </a>
+            <a href="{{ url_for('add_session') }}" class="hb hb-accent">
+                <span class="hb-ico">＋</span>
+                <span class="hb-lbl">New Session</span>
+            </a>
+        </div>
+    </section>
+
+    <section class="home-section">
+        <div class="home-section-hdr"><span>👥</span><h2>Teams</h2></div>
+        {% if home_teams %}
+        {% for t in home_teams %}
+        <div class="home-team">
+            <a href="{{ url_for('team_dashboard', tid=t.id) }}" class="home-team-hdr">{{ t.name }}</a>
+            <div class="hb-grid hb-grid-3">
+                <a href="{{ url_for('team_dashboard', tid=t.id) }}" class="hb hb-sm">
+                    <span class="hb-ico">🏆</span>
+                    <span class="hb-lbl">Leaderboard</span>
+                </a>
+                <a href="{{ url_for('kitchen_poker_add', tid=t.id) }}" class="hb hb-sm hb-accent">
+                    <span class="hb-ico">＋</span>
+                    <span class="hb-lbl">New Event</span>
+                </a>
+                {% if t.active_game_id %}
+                <a href="{{ url_for('manage_game', tid=t.id, gid=t.active_game_id) }}" class="hb hb-sm hb-live">
+                    <span class="hb-ico">🎮</span>
+                    <span class="hb-lbl">Live Game</span>
+                </a>
+                {% else %}
+                <a href="{{ url_for('start_game', tid=t.id) }}" class="hb hb-sm">
+                    <span class="hb-ico">🎮</span>
+                    <span class="hb-lbl">On-Going Game</span>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+        {% if has_more_teams %}<p class="home-hint">+ more teams in management</p>{% endif %}
+        {% endif %}
+        <a href="{{ url_for('teams') }}" class="hb hb-outline">
+            <span class="hb-ico">⚙️</span>
+            <span class="hb-lbl">Team Management</span>
+        </a>
+    </section>
+
+    <section class="home-section">
+        <div class="home-section-hdr"><span>⚡</span><h2>Setup</h2></div>
+        <div class="hb-grid hb-grid-{{ '3' if is_site_admin else '2' }}">
+            <a href="{{ url_for('profile') }}" class="hb hb-sm">
+                <span class="hb-ico">👤</span>
+                <span class="hb-lbl">Profile</span>
+            </a>
+            <a href="{{ url_for('exchange_rates') }}" class="hb hb-sm">
+                <span class="hb-ico">💱</span>
+                <span class="hb-lbl">Rates</span>
+            </a>
+            {% if is_site_admin %}
+            <a href="{{ url_for('admin_kp_upload') }}" class="hb hb-sm">
+                <span class="hb-ico">📥</span>
+                <span class="hb-lbl">Import</span>
+            </a>
+            {% endif %}
+        </div>
+    </section>
+
+</div>
+{% endblock %}

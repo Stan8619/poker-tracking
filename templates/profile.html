@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block title %}Profile{% endblock %}{% block content %}
+<div class="form-page"><div class="form-card"><h1>Profile — {{ user.username }}</h1>
+<p class="text-muted" style="margin-bottom:1rem">{{ user.email }}</p>
+<form method="POST"><input type="hidden" name="action" value="settings">
+<div class="form-group"><label>Default Currency</label><select name="default_currency">{% for c in CURRENCIES %}<option value="{{ c }}" {% if user.default_currency==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+<div class="form-actions"><button type="submit" class="btn btn-primary">Save</button></div></form>
+
+<div style="margin-top:2rem;padding-top:1.5rem;border-top:1px solid var(--border)">
+<h2 style="font-size:1.1rem;margin-bottom:1rem">Change Password</h2>
+<form method="POST"><input type="hidden" name="action" value="password">
+<div class="form-group"><label>Current Password</label><input type="password" name="old_password" required></div>
+<div class="form-group"><label>New Password</label><input type="password" name="new_password" required minlength="6"></div>
+<div class="form-group"><label>Confirm New Password</label><input type="password" name="confirm_new_password" required></div>
+<div class="form-actions"><button type="submit" class="btn btn-ghost">Change Password</button></div></form>
+</div>
+
+<div style="margin-top:2rem;padding-top:1.5rem;border-top:1px solid rgba(239,68,68,0.3)">
+<h2 style="font-size:1.1rem;margin-bottom:.5rem;color:var(--red)">Delete Account</h2>
+<p class="text-muted" style="margin-bottom:1rem;font-size:.85rem">Your personal sessions will be deleted. Your data in team events and leaderboards will be preserved for team members.</p>
+<form method="POST" action="{{ url_for('delete_account') }}">
+<div class="form-group"><label>Enter your password to confirm</label><input type="password" name="confirm_password" required></div>
+<div class="form-actions"><button type="submit" class="btn btn-danger" style="width:auto" onclick="return confirm('This action is irreversible. Delete your account?')">Delete My Account</button></div></form>
+</div>
+</div></div>{% endblock %}

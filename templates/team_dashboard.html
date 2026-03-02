@@ -1,0 +1,159 @@
+{% extends "base.html" %}{% block title %}{{ team.name }}{% endblock %}{% block content %}
+<div class="dashboard">
+    <div class="section-header"><h2>{{ team.name }}</h2>
+    <div class="header-actions">
+        <a href="{{ url_for('kitchen_poker_add', tid=team.id) }}" class="btn btn-sm btn-primary">+ Team Event</a>
+        <a href="{{ url_for('kitchen_poker_list', tid=team.id) }}" class="btn btn-sm btn-ghost">Events{% if pending_kp %} <span class="notif-badge">{{ pending_kp }}</span>{% endif %}</a>
+        {% if active_game %}<a href="{{ url_for('manage_game', tid=team.id, gid=active_game.id) }}" class="btn btn-sm btn-game-active">🎮 On-Going Game</a>{% else %}<a href="{{ url_for('start_game', tid=team.id) }}" class="btn btn-sm btn-ghost">🎮 On-Going Game</a>{% endif %}
+        {% if is_admin %}<a href="{{ url_for('team_manage', tid=team.id) }}" class="btn btn-sm btn-ghost">Manage{% if pending_members %} <span class="notif-badge">{{ pending_members }}</span>{% endif %}</a>{% endif %}
+    </div></div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:center">
+        <div class="view-toggle">
+            <a href="?view=kitchen&year={{ year_filter }}&currency={{ display_currency }}" class="toggle-btn {% if view_mode=='kitchen' %}active{% endif %}">Kitchen Poker</a>
+            <a href="?view=all&year={{ year_filter }}&currency={{ display_currency }}" class="toggle-btn {% if view_mode=='all' %}active{% endif %}">All Results</a>
+        </div>
+        <form method="POST" action="{{ url_for('toggle_share', tid=team.id) }}" style="display:inline">
+            <button class="btn btn-xs {% if my_share %}btn-primary{% else %}btn-ghost{% endif %}">Share my results: {% if my_share %}Y{% else %}N{% endif %}</button>
+        </form>
+    </div>
+
+    <div class="filters-bar"><form method="GET" class="filters-form">
+        <input type="hidden" name="view" value="{{ view_mode }}">
+        <div class="filter-group"><label>Year</label><select name="year" onchange="this.form.submit()"><option value="">All</option>{% for y in years %}<option value="{{ y }}" {% if year_filter==y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+        <div class="filter-group"><label>Currency</label><select name="currency" onchange="this.form.submit()">{% for c in CURRENCIES %}<option value="{{ c }}" {% if display_currency==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+        <div class="filter-group"><label>Decimals</label><select id="decToggle" onchange="toggleDecimals()"><option value="1">Yes</option><option value="0">No</option></select></div>
+        <a href="{{ url_for('export_team_csv', tid=team.id, view=view_mode, currency=display_currency) }}" class="btn btn-xs btn-ghost">⬇ CSV</a>
+        <button type="button" class="btn btn-xs btn-ghost" onclick="exportImage('captureZone')">📷 Image</button>
+    </form></div>
+
+    <div id="captureZone">
+    {% if view_mode == 'kitchen' %}
+    <div class="sessions-section">
+        <h2 style="margin-bottom:1rem">Kitchen Poker Leaderboard — {{ team.name }} ({{ year_filter or 'All' }})</h2>
+        {% if member_stats %}
+        <div class="table-responsive"><table class="sessions-table" id="kpLeaderboard">
+            <thead><tr><th>#</th><th>Player</th><th class="num-header">Poker</th><th class="num-header">Pizza</th><th class="num-header">Side Bet</th><th class="num-header">Other</th><th class="num-header">Total</th></tr></thead>
+            <tbody>{% set ns = namespace(tp=0,tpz=0,tsb=0,to=0,tt=0) %}{% for s in member_stats %}<tr>
+                <td class="rank-cell">{{ loop.index }}</td>
+                <td>{% if s.is_ext %}<a href="#" class="player-link ext-tag" onclick="selectPlayer('{{ s.name }}');return false;">{{ s.name }}</a>{% elif s.user_id %}<a href="#" class="player-link" onclick="selectPlayer('{{ s.name }}');return false;">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}</td>
+                <td class="num-cell {% if s.poker>=0 %}positive{% else %}negative{% endif %}" data-val="{{ s.poker }}">{{ s.poker|fmt(currency_symbol) }}</td>
+                <td class="num-cell {% if s.pizza>=0 %}positive{% else %}negative{% endif %}" data-val="{{ s.pizza }}">{{ s.pizza|fmt(currency_symbol) }}</td>
+                <td class="num-cell {% if s.side_bet>=0 %}positive{% else %}negative{% endif %}" data-val="{{ s.side_bet }}">{{ s.side_bet|fmt(currency_symbol) }}</td>
+                <td class="num-cell {% if s.other>=0 %}positive{% else %}negative{% endif %}" data-val="{{ s.other }}">{{ s.other|fmt(currency_symbol) }}</td>
+                <td class="num-cell {% if s.total>=0 %}positive{% else %}negative{% endif %}" data-val="{{ s.total }}"><strong>{{ s.total|fmt(currency_symbol) }}</strong></td>
+            </tr>{% set ns.tp=ns.tp+s.poker %}{% set ns.tpz=ns.tpz+s.pizza %}{% set ns.tsb=ns.tsb+s.side_bet %}{% set ns.to=ns.to+s.other %}{% set ns.tt=ns.tt+s.total %}{% endfor %}</tbody>
+            <tfoot><tr class="total-row"><td></td><td><strong>Total</strong></td>
+                <td class="num-cell" data-val="{{ ns.tp }}">{{ ns.tp|round(2)|fmt(currency_symbol) }}</td><td class="num-cell" data-val="{{ ns.tpz }}">{{ ns.tpz|round(2)|fmt(currency_symbol) }}</td>
+                <td class="num-cell" data-val="{{ ns.tsb }}">{{ ns.tsb|round(2)|fmt(currency_symbol) }}</td><td class="num-cell" data-val="{{ ns.to }}">{{ ns.to|round(2)|fmt(currency_symbol) }}</td>
+                <td class="num-cell" data-val="{{ ns.tt }}"><strong>{{ ns.tt|round(2)|fmt(currency_symbol) }}</strong></td>
+            </tr></tfoot>
+        </table></div>
+        {% else %}<div class="empty-state-sm"><p class="text-muted">No validated KP events for this period.</p></div>{% endif %}
+    </div>
+    {% else %}
+    <div class="sessions-section">
+        <h2 style="margin-bottom:1rem">All Results Leaderboard — {{ team.name }} ({{ year_filter or 'All' }})</h2>
+        {% if member_stats %}
+        {% set all_types = [] %}{% for s in member_stats %}{% for pt in s.totals %}{% if pt not in all_types %}{% if all_types.append(pt) %}{% endif %}{% endif %}{% endfor %}{% endfor %}
+        <div class="table-responsive"><table class="sessions-table">
+            <thead><tr><th>#</th><th>Player</th>{% for pt in all_types %}<th class="num-header">{{ pt }}</th>{% endfor %}<th class="num-header">Total</th></tr></thead>
+            <tbody>{% for s in member_stats %}<tr>
+                <td class="rank-cell">{{ loop.index }}</td>
+                <td><a href="{{ url_for('view_user_dashboard', uid=s.user_id) }}" class="player-link">{{ s.name }}</a></td>
+                {% for pt in all_types %}<td class="num-cell {% if s.totals.get(pt,0)>=0 %}positive{% else %}negative{% endif %}" data-val="{{ s.totals.get(pt, 0) }}">{{ s.totals.get(pt, 0)|fmt(currency_symbol) }}</td>{% endfor %}
+                <td class="num-cell {% if s.grand_total>=0 %}positive{% else %}negative{% endif %}" data-val="{{ s.grand_total }}"><strong>{{ s.grand_total|fmt(currency_symbol) }}</strong></td>
+            </tr>{% endfor %}</tbody>
+        </table></div>
+        {% else %}<div class="empty-state-sm"><p class="text-muted">No results for this period.</p></div>{% endif %}
+    </div>
+    {% endif %}
+    </div><!-- end captureZone -->
+
+    {% if player_kp_details and view_mode == 'kitchen' %}
+    <div class="sessions-section">
+        <h2 style="margin-bottom:1rem">Player Details</h2>
+        <div class="filter-group" style="margin-bottom:1rem"><label>Player</label>
+            <select id="playerDetailFilter" onchange="filterPlayerDetails()">
+                <option value="">Select a player...</option>
+            </select>
+        </div>
+        <div id="playerPokerStats" class="kpi-grid" style="display:none;margin-bottom:1rem">
+            <div class="kpi-card"><span class="kpi-label">Poker Sessions</span><span id="psSessions">—</span></div>
+            <div class="kpi-card"><span class="kpi-label">Poker Total</span><span id="psTotal">—</span></div>
+            <div class="kpi-card"><span class="kpi-label">Avg / Session</span><span id="psAvg">—</span></div>
+            <div class="kpi-card"><span class="kpi-label">Win Rate</span><span id="psWinRate">—</span></div>
+        </div>
+        <div id="playerDetailTable" style="display:none"><div class="table-responsive"><table class="sessions-table">
+            <thead><tr><th>Date</th><th class="num-header">Poker</th><th class="num-header">Pizza</th><th class="num-header">Side Bet</th><th class="num-header">Other</th><th class="num-header">Total</th></tr></thead>
+            <tbody id="playerDetailBody"></tbody>
+        </table></div></div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+var kpDetails = {{ player_kp_details|tojson if player_kp_details else '[]' }};
+var tid = {{ team.id }};
+(function(){
+    var sel=document.getElementById('playerDetailFilter');if(!sel)return;
+    var names={};kpDetails.forEach(function(d){names[d.name]=true;});
+    var sorted=Object.keys(names).sort(function(a,b){
+        var ka=a.replace(/^Ext-/i,'').toLowerCase(),kb=b.replace(/^Ext-/i,'').toLowerCase();
+        return ka<kb?-1:ka>kb?1:0;
+    });
+    sorted.forEach(function(n){var o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o);});
+})();
+function selectPlayer(name){
+    var sel=document.getElementById('playerDetailFilter');
+    if(sel){sel.value=name;filterPlayerDetails();sel.scrollIntoView({behavior:'smooth',block:'center'});}
+}
+function filterPlayerDetails(){
+    var name = document.getElementById('playerDetailFilter').value;
+    var tbody = document.getElementById('playerDetailBody');
+    var wrap = document.getElementById('playerDetailTable');
+    var statsWrap = document.getElementById('playerPokerStats');
+    if(!name){wrap.style.display='none';if(statsWrap)statsWrap.style.display='none';return;}
+    wrap.style.display='block'; tbody.innerHTML='';
+    var filtered = kpDetails.filter(function(d){return d.name===name;});
+    var dec = document.getElementById('decToggle').value==='1';
+    /* Poker stats */
+    var pokerSessions=0,pokerTotal=0,pokerWins=0;
+    filtered.forEach(function(d){
+        if(Math.abs(d.poker)>0.005){pokerSessions++;pokerTotal+=d.poker;if(d.poker>0.005)pokerWins++;}
+        var t = d.poker+d.pizza+d.side_bet+d.other;
+        var tr = document.createElement('tr');
+        tr.style.cursor='pointer';
+        tr.onclick=function(){window.location='/teams/'+tid+'/kitchen-poker/'+d.event_id;};
+        tr.innerHTML='<td>'+d.event_date+'</td><td class="num-cell '+(d.poker>=0?'positive':'negative')+'" data-val="'+d.poker+'">'+fmtV(d.poker,dec)+'</td><td class="num-cell '+(d.pizza>=0?'positive':'negative')+'" data-val="'+d.pizza+'">'+fmtV(d.pizza,dec)+'</td><td class="num-cell '+(d.side_bet>=0?'positive':'negative')+'" data-val="'+d.side_bet+'">'+fmtV(d.side_bet,dec)+'</td><td class="num-cell '+(d.other>=0?'positive':'negative')+'" data-val="'+d.other+'">'+fmtV(d.other,dec)+'</td><td class="num-cell '+(t>=0?'positive':'negative')+'" data-val="'+t+'"><strong>'+fmtV(t,dec)+'</strong></td>';
+        tbody.appendChild(tr);
+    });
+    if(statsWrap){
+        statsWrap.style.display='grid';
+        document.getElementById('psSessions').textContent=pokerSessions;
+        var avg=pokerSessions>0?pokerTotal/pokerSessions:0;
+        var wr=pokerSessions>0?Math.round(pokerWins/pokerSessions*100):0;
+        document.getElementById('psTotal').innerHTML='<span class="'+(pokerTotal>=0?'positive':'negative')+'">'+fmtV(pokerTotal,dec)+'</span>';
+        document.getElementById('psAvg').innerHTML='<span class="'+(avg>=0?'positive':'negative')+'">'+fmtV(avg,dec)+'</span>';
+        document.getElementById('psWinRate').textContent=wr+'%';
+    }
+}
+var sym='{{ currency_symbol }}';
+function fmtV(v,dec){if(typeof dec==='undefined')dec=true;var s=dec?Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):Math.abs(Math.round(v)).toLocaleString();if(v>0.005)return'+'+sym+s;if(v<-0.005)return'-'+sym+s;return sym+'0';}
+function toggleDecimals(){
+    var d=document.getElementById('decToggle').value==='1';
+    document.cookie='decimal_pref='+(d?'1':'0')+';path=/;max-age=31536000';
+    document.querySelectorAll('[data-val]').forEach(function(el){var v=parseFloat(el.dataset.val);el.innerHTML=el.querySelector('strong')?'<strong>'+fmtV(v,d)+'</strong>':fmtV(v,d);});
+}
+(function(){var m=document.cookie.match(/decimal_pref=([01])/);if(m){document.getElementById('decToggle').value=m[1];toggleDecimals();}})();
+function exportImage(id){
+    var el=document.getElementById(id);if(!el)return;
+    var trs=el.querySelectorAll('.table-responsive');trs.forEach(function(t){t.style.overflow='visible';t.style.maxWidth='none';});
+    html2canvas(el,{backgroundColor:'#0d0f1a',scale:2,scrollX:0,scrollY:-window.scrollY,windowWidth:el.scrollWidth+40}).then(function(canvas){
+        trs.forEach(function(t){t.style.overflow='';t.style.maxWidth='';});
+        var link=document.createElement('a');link.download='leaderboard.png';link.href=canvas.toDataURL();link.click();
+    });
+}
+</script>{% endblock %}

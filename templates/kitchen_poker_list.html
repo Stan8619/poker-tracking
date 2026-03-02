@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block title %}Kitchen Poker — {{ team.name }}{% endblock %}{% block content %}
+<div class="dashboard">
+    <div class="section-header"><h2>Kitchen Poker — {{ team.name }}</h2>
+    <div class="header-actions"><a href="{{ url_for('kitchen_poker_add', tid=team.id) }}" class="btn btn-sm btn-primary">+ New Event</a><a href="{{ url_for('export_team_events_csv', tid=team.id, status=status_filter, year=year_filter, month=month_filter) }}" class="btn btn-sm btn-ghost">⬇ CSV</a><a href="{{ url_for('team_dashboard', tid=team.id) }}" class="btn btn-sm btn-ghost">← Team</a></div></div>
+    <div class="filters-bar"><form method="GET" class="filters-form">
+        <div class="filter-group"><label>Status</label><select name="status" onchange="this.form.submit()"><option value="">All</option><option value="pending" {% if status_filter=='pending' %}selected{% endif %}>Pending</option><option value="validated" {% if status_filter=='validated' %}selected{% endif %}>Validated</option><option value="rejected" {% if status_filter=='rejected' %}selected{% endif %}>Rejected</option></select></div>
+        <div class="filter-group"><label>Year</label><select name="year" onchange="this.form.submit()"><option value="">All</option>{% for y in years %}<option value="{{ y }}" {% if year_filter==y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+        <div class="filter-group"><label>Month</label><select name="month" onchange="this.form.submit()"><option value="">All</option>{% for m in range(1,13) %}<option value="{{ m }}" {% if month_filter==m|string %}selected{% endif %}>{{ ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1] }}</option>{% endfor %}</select></div>
+    </form></div>
+    {% if events %}
+    <div class="sessions-section"><div class="table-responsive"><table class="sessions-table">
+        <thead><tr><th>Date</th><th>By</th><th>Currency</th><th>Status</th><th>Status by</th><th>Imported</th><th></th></tr></thead>
+        <tbody>{% for e in events %}<tr class="clickable-row" onclick="if(!event.target.closest('.actions-cell'))window.location='{{ url_for('kitchen_poker_detail', tid=team.id, eid=e.id) }}'">
+            <td>{{ e.event_date }}</td><td>{{ e.creator_name }}</td><td>{{ e.currency }}</td>
+            <td><span class="badge badge-status-{{ e.status }}">{{ e.status|capitalize }}</span></td>
+            <td>{% if e.status!='pending' %}{{ e.validator_name or '' }}{% endif %}</td>
+            <td><span class="badge badge-import-{{ e.import_status|lower }}">{{ e.import_status }}</span></td>
+            <td class="actions-cell">
+                <a href="{{ url_for('kitchen_poker_detail', tid=team.id, eid=e.id) }}" class="btn btn-xs btn-ghost">View{% if is_admin and e.status=='pending' %} <span class="notif-badge-sm">!</span>{% endif %}</a>
+                {% if is_admin %}<a href="{{ url_for('kitchen_poker_edit', tid=team.id, eid=e.id) }}" class="btn btn-xs btn-ghost">Edit</a>{% endif %}
+                {% if e.can_import %}<form method="POST" action="{{ url_for('kitchen_poker_import', tid=team.id, eid=e.id) }}" style="display:inline"><button class="btn btn-xs btn-primary" onclick="return confirm('Import poker result to your sessions?')">Import</button></form>{% endif %}
+            </td>
+        </tr>{% endfor %}</tbody>
+    </table></div></div>
+    {% else %}<div class="empty-state"><span class="empty-icon">♣</span><p>No events. <a href="{{ url_for('kitchen_poker_add', tid=team.id) }}">Create one!</a></p></div>{% endif %}
+</div>{% endblock %}

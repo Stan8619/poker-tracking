@@ -1,13 +1,14 @@
-{% extends "base.html" %}
-{% block title %}Edit Session — Poker Tracking{% endblock %}
-{% block content %}
+{% extends "base.html" %}{% block title %}Edit Session{% endblock %}{% block content %}
 <div class="form-page"><div class="form-card"><h1>Edit Session</h1>
-    <form method="POST" class="session-form">
-        <div class="form-row"><div class="form-group flex-2"><label for="net_result">Net Result</label><input type="number" step="0.01" id="net_result" name="net_result" required value="{{ s['net_result'] }}"></div><div class="form-group flex-1"><label for="currency">Currency</label><select id="currency" name="currency"><option value="EUR" {% if s['currency']=='EUR' %}selected{% endif %}>€ EUR</option><option value="USD" {% if s['currency']=='USD' %}selected{% endif %}>$ USD</option><option value="GBP" {% if s['currency']=='GBP' %}selected{% endif %}>£ GBP</option></select></div></div>
-        <div class="form-row"><div class="form-group flex-1"><label for="session_date">Date</label><input type="date" id="session_date" name="session_date" required value="{{ s['session_date'] }}"></div><div class="form-group flex-1"><label for="poker_type">Type</label><select id="poker_type" name="poker_type"><option value="Cash Game" {% if s['poker_type']=='Cash Game' %}selected{% endif %}>Cash Game</option><option value="Tournament" {% if s['poker_type']=='Tournament' %}selected{% endif %}>Tournament</option><option value="Kitchen Poker" {% if s['poker_type']=='Kitchen Poker' %}selected{% endif %}>Kitchen Poker</option></select></div></div>
-        <div class="form-group"><label for="location">Location <span class="optional">(optional)</span></label><input type="text" id="location" name="location" value="{{ s['location'] or '' }}"></div>
-        <div class="form-actions"><a href="{{ url_for('dashboard') }}" class="btn btn-ghost">Cancel</a><button type="submit" class="btn btn-primary">Update Session</button></div>
-    </form>
-    <form method="POST" action="{{ url_for('delete_session', sid=s['id']) }}" class="delete-form"><button type="submit" class="btn btn-danger" onclick="return confirm('Delete this session permanently?')">Delete Session</button></form>
-</div></div>
-{% endblock %}
+<form method="POST"><div class="form-row"><div class="form-group flex-1"><label>Net Result *</label><input type="number" step="0.01" name="net_result" required value="{{ s.net_result }}"></div>
+<div class="form-group flex-1"><label>Currency</label><select name="currency">{% for c in CURRENCIES %}<option value="{{ c }}" {% if s.currency==c %}selected{% endif %}>{{ CURRENCY_SYMBOLS[c] }} {{ c }}</option>{% endfor %}</select></div></div>
+<div class="form-row"><div class="form-group flex-1"><label>Date</label><input type="date" name="session_date" required value="{{ s.session_date }}"></div>
+<div class="form-group flex-1"><label>Poker Type</label><select name="poker_type">{% for pt in ('Cash Game','Tournament','Kitchen Poker') %}<option {% if s.poker_type==pt %}selected{% endif %}>{{ pt }}</option>{% endfor %}</select></div></div>
+<div class="form-row"><div class="form-group flex-1"><label>City</label><input type="text" name="location_city" value="{{ s.location_city }}"></div>
+<div class="form-group flex-1"><label>Venue</label><input type="text" name="location_venue" value="{{ s.location_venue }}"></div></div>
+<div class="form-row"><div class="form-group flex-1"><label>Buy-in</label><input type="number" step="0.01" name="buy_in" value="{{ s.buy_in if s.buy_in else '' }}"></div>
+<div class="form-group flex-1"><label>Comment</label><input type="text" name="comment" value="{{ s.comment or '' }}"></div></div>
+<div class="form-row"><div class="form-group flex-1"><label>Rate EUR→USD</label><input type="number" step="0.0001" name="rate_eur_usd" value="{{ '%.4f'|format(s.rate_eur_usd) }}"></div>
+<div class="form-group flex-1"><label>Rate EUR→GBP</label><input type="number" step="0.0001" name="rate_eur_gbp" value="{{ '%.4f'|format(s.rate_eur_gbp) }}"></div></div>
+<div class="form-actions"><a href="{{ url_for('dashboard') }}" class="btn btn-ghost">Cancel</a><button type="submit" class="btn btn-primary">Save</button></div></form>
+<div class="delete-form"><form method="POST" action="{{ url_for('delete_session', sid=s.id) }}"><button class="btn btn-danger" onclick="return confirm('Delete?')">Delete Session</button></form></div></div></div>{% endblock %}

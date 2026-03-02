@@ -1,0 +1,132 @@
+{% extends "base.html" %}{% block title %}Game — {{ team.name }}{% endblock %}{% block content %}
+<div class="dashboard">
+    <div class="section-header"><h2>On-Going Game — {{ team.name }}</h2>
+    <div class="header-actions">
+        <span class="badge badge-cash-game">{{ currency_symbol }}{{ "%.2f"|format(game.buyin_value) }} / {{ game.chips_per_buyin }} chips</span>
+        <a href="{{ url_for('team_dashboard', tid=team.id) }}" class="btn btn-sm btn-ghost">← Back</a>
+    </div></div>
+    <form method="POST" id="gameForm" class="sessions-section">
+        <h2 style="margin-bottom:1rem">Players</h2>
+        <div class="table-responsive"><table class="sessions-table">
+            <thead><tr><th>Player</th><th>Rebuys</th><th>Total Buy-in</th><th>Final Chips</th><th>Net Result</th><th></th></tr></thead>
+            <tbody>{% for p in players %}<tr>
+                <td><strong>{% if p.user_id %}{{ p.name }}{% else %}<span class="ext-tag">{{ p.name }}</span>{% endif %}</strong></td>
+                <td><input type="number" name="rebuys_{{ p.id }}" class="game-input" value="{{ p.rebuys }}" min="0" step="1" pattern="[0-9]*" inputmode="numeric" oninput="this.value=Math.max(0,Math.floor(this.value)||0);calcNet({{ p.id }})"></td>
+                <td class="total-buyin" id="buyin_{{ p.id }}">{{ currency_symbol }}{{ "%.2f"|format(p.total_buyin) }}</td>
+                <td><input type="number" name="final_{{ p.id }}" class="game-input" value="{{ p.final_chips if p.final_chips is not none else '' }}" min="0" placeholder="—" oninput="calcNet({{ p.id }})"></td>
+                <td id="net_{{ p.id }}" class="{% if p.net is not none and p.net>=0 %}positive{% elif p.net is not none %}negative{% endif %}">{% if p.net is not none %}{{ p.net|fmt(currency_symbol) }}{% else %}—{% endif %}</td>
+                <td><button type="button" class="btn-remove" onclick="removePlayer({{ p.id }})">✕</button></td>
+            </tr>{% endfor %}</tbody>
+            <tfoot><tr class="total-row"><td colspan="4"><strong>Net Total</strong></td><td id="netTotal">—</td><td></td></tr></tfoot>
+        </table></div>
+        <div id="netAlert" class="zero-sum-alert" style="display:none"></div>
+        <div class="form-actions" style="margin-top:1rem;justify-content:flex-start;gap:.75rem">
+            <button type="submit" class="btn btn-sm btn-primary">💾 Save</button>
+            <button type="submit" id="finalizeBtn" formaction="{{ url_for('finalize_game', tid=team.id, gid=game.id) }}" class="btn btn-sm btn-ghost" onclick="return checkFinalize()">✓ Finalize</button>
+            <form method="POST" action="{{ url_for('cancel_game', tid=team.id, gid=game.id) }}" style="display:inline"><button class="btn btn-sm btn-danger-sm" onclick="return confirm('Cancel game?')">Cancel Game</button></form>
+        </div>
+    </form>
+    <div class="sessions-section" style="margin-top:1rem"><h2 style="margin-bottom:1rem">Add Player</h2>
+        <form method="POST" action="{{ url_for('game_add_player', tid=team.id, gid=game.id) }}" id="addPlayerForm" class="inline-form" onsubmit="injectPlayerData(this)">
+            <select id="addCombo" class="kp-input" required>
+                <option value="">Select...</option>
+            </select>
+            <input type="text" id="addNewExt" placeholder="Name" style="display:none" class="kp-input">
+            <input type="hidden" name="add_player_type" id="addPT" value="member">
+            <input type="hidden" name="add_member_id" id="addMID" value="">
+            <input type="hidden" name="add_ext_list_name" id="addELN" value="">
+            <input type="hidden" name="add_ext_name" id="addEN" value="">
+            <button type="submit" class="btn btn-sm btn-primary">+ Add</button>
+        </form>
+    </div>
+</div>
+<form method="POST" id="removeForm" style="display:none"></form>
+{% endblock %}
+{% block scripts %}<script>
+var bv={{ game.buyin_value }},cpb={{ game.chips_per_buyin }},sym='{{ currency_symbol }}';
+var playerIds={{ players|map(attribute='id')|list|tojson }};
+var existMids={{ existing_member_ids|tojson }};
+/* Build sorted combo for Add Player */
+(function(){
+    var items=[];
+    var allM={{ members|tojson }};var allE={{ ext_names|tojson }};
+    allM.forEach(function(m){if(existMids.indexOf(m.id)===-1)items.push({val:'m:'+m.id,label:m.username,sort:m.username.toLowerCase()});});
+    allE.forEach(function(n){items.push({val:'e:'+n,label:'Ext-'+n,sort:n.toLowerCase()});});
+    items.sort(function(a,b){return a.sort<b.sort?-1:a.sort>b.sort?1:0;});
+    var sel=document.getElementById('addCombo');
+    items.forEach(function(it){var o=document.createElement('option');o.value=it.val;o.textContent=it.label;sel.appendChild(o);});
+    var oNew=document.createElement('option');oNew.value='new:';oNew.textContent='── New External ──';sel.appendChild(oNew);
+})();
+function toggleAddFields(){
+    var v=document.getElementById('addCombo').value;
+    var newExt=document.getElementById('addNewExt');
+    newExt.style.display=v==='new:'?'':'none';
+    newExt.required=v==='new:';
+    if(v.startsWith('m:')){document.getElementById('addPT').value='member';document.getElementById('addMID').value=v.substring(2);document.getElementById('addELN').value='';document.getElementById('addEN').value='';}
+    else if(v.startsWith('e:')){document.getElementById('addPT').value='external_list';document.getElementById('addMID').value='';document.getElementById('addELN').value=v.substring(2);document.getElementById('addEN').value='';}
+    else if(v==='new:'){document.getElementById('addPT').value='external';document.getElementById('addMID').value='';document.getElementById('addELN').value='';document.getElementById('addEN').value=newExt.value;}
+}
+document.getElementById('addCombo').addEventListener('change',toggleAddFields);
+document.getElementById('addNewExt').addEventListener('input',function(){document.getElementById('addEN').value=this.value;});
+function calcNet(pid){
+    var rb=parseInt(document.querySelector('[name="rebuys_'+pid+'"]').value)||0;
+    var tb=(1+rb)*bv;document.getElementById('buyin_'+pid).textContent=sym+tb.toFixed(2);
+    var fs=document.querySelector('[name="final_'+pid+'"]').value;var ne=document.getElementById('net_'+pid);
+    if(fs!==''){var fc=parseInt(fs)||0;var n=((fc/cpb)*bv)-tb;ne.textContent=(n>=0?'+':'-')+sym+Math.abs(n).toFixed(2);ne.className=n>=0?'positive':'negative';}
+    else{ne.textContent='—';ne.className='';}
+    calcTotal();
+}
+function calcTotal(){
+    var total=0,allDone=true,count=0;
+    playerIds.forEach(function(pid){
+        var el=document.querySelector('[name="final_'+pid+'"]');
+        if(!el)return; count++;
+        if(el.value===''){allDone=false;return;}
+        var rb=parseInt(document.querySelector('[name="rebuys_'+pid+'"]').value)||0;
+        var tb=(1+rb)*bv;var fc=parseInt(el.value)||0;total+=((fc/cpb)*bv)-tb;
+    });
+    var ne=document.getElementById('netTotal');var alert=document.getElementById('netAlert');
+    if(!allDone){
+        ne.textContent='—';ne.className='';
+        alert.textContent='⚠ All players must have final chips filled before finalizing.';
+        alert.style.display='block';
+    } else {
+        ne.textContent=(total>=0?'+':'-')+sym+Math.abs(total).toFixed(2);
+        ne.className=total>=0?'positive':'negative';
+        if(Math.abs(total)>0.01){
+            alert.textContent='⚠ Net total must be 0 before finalizing (currently '+(total>=0?'+':'')+total.toFixed(2)+').';
+            alert.style.display='block';
+        } else { alert.style.display='none'; }
+    }
+}
+function checkFinalize(){
+    calcTotal();
+    if(document.getElementById('netAlert').style.display!=='none'){
+        document.getElementById('netAlert').scrollIntoView({behavior:'smooth'});return false;
+    }
+    return confirm('Finalize and create Kitchen Poker event?');
+}
+function injectPlayerData(form){
+    form.querySelectorAll('input[name^="rebuys_"],input[name^="final_"]').forEach(function(e){e.remove();});
+    playerIds.forEach(function(pid){
+        var rb=document.querySelector('#gameForm [name="rebuys_'+pid+'"]');
+        var fc=document.querySelector('#gameForm [name="final_'+pid+'"]');
+        if(rb){var h=document.createElement('input');h.type='hidden';h.name='rebuys_'+pid;h.value=rb.value;form.appendChild(h);}
+        if(fc){var h=document.createElement('input');h.type='hidden';h.name='final_'+pid;h.value=fc.value;form.appendChild(h);}
+    });
+}
+function removePlayer(pid){
+    if(!confirm('Remove this player?'))return;
+    var form=document.getElementById('removeForm');
+    form.action='/teams/{{ team.id }}/game/{{ game.id }}/remove-player/'+pid;
+    form.innerHTML='';
+    playerIds.forEach(function(id){
+        var rb=document.querySelector('#gameForm [name="rebuys_'+id+'"]');
+        var fc=document.querySelector('#gameForm [name="final_'+id+'"]');
+        if(rb){var h=document.createElement('input');h.type='hidden';h.name='rebuys_'+id;h.value=rb.value;form.appendChild(h);}
+        if(fc){var h=document.createElement('input');h.type='hidden';h.name='final_'+id;h.value=fc.value;form.appendChild(h);}
+    });
+    form.submit();
+}
+calcTotal();
+</script>{% endblock %}
